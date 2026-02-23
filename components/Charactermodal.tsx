@@ -1,349 +1,187 @@
 "use client";
+import { useEffect, useState } from "react";
+import { Character, Song } from "@/types/character";
 
-import { useEffect } from "react";
-import { Character } from "@/types/character";
-
-interface CharacterModalProps {
-  character: Character | null;
-  onClose: () => void;
+/* ── inline image helpers ── */
+function ModalHero({ url, emoji, color, name, gemType }: { url: string; emoji: string; color: string; name: string; gemType: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div style={{ width: "100%", height: "100%", position: "relative", display: "flex", alignItems: "center", justifyContent: "center",
+      background: (!url || failed) ? `radial-gradient(circle at center, ${color}1a 0%, #060310 70%)` : "#060310" }}>
+      {url && !failed ? (
+        <img src={url} alt={name} onError={() => setFailed(true)}
+          style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top center", display: "block" }} />
+      ) : (
+        <div style={{ width: 120, height: 120, borderRadius: 22, background: color + "22", border: `2px solid ${color}44`,
+          display: "flex", alignItems: "center", justifyContent: "center", fontSize: 58, boxShadow: `0 0 50px ${color}30` }}>
+          {emoji}
+        </div>
+      )}
+      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, padding: "48px 18px 18px",
+        background: "linear-gradient(to top, rgba(0,0,0,0.9), transparent)", pointerEvents: "none" }}>
+        <p style={{ margin: 0, fontWeight: 700, fontSize: 15, color: "#fff", fontFamily: "inherit" }}>{name}</p>
+        <p style={{ margin: "2px 0 0", fontSize: 12, color: color, fontFamily: "inherit" }}>{gemType}</p>
+      </div>
+    </div>
+  );
 }
 
-export default function CharacterModal({ character, onClose }: CharacterModalProps) {
-  // Close on ESC
+function ThumbIcon({ url, emoji, color }: { url: string; emoji: string; color: string }) {
+  const [failed, setFailed] = useState(false);
+  if (url && !failed) {
+    return <img src={url} alt="" onError={() => setFailed(true)} style={{ width: 48, height: 48, borderRadius: 12, objectFit: "cover", objectPosition: "top center", display: "block", flexShrink: 0 }} />;
+  }
+  return <div style={{ width: 48, height: 48, borderRadius: 12, flexShrink: 0, background: color + "22", border: `1px solid ${color}44`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 }}>{emoji}</div>;
+}
+
+/* ── YouTube embed popup ── */
+function YouTubePopup({ song, onClose }: { song: Song | null; onClose: () => void }) {
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
   }, [onClose]);
 
-  // Lock body scroll
+  if (!song) return null;
+
+  const getEmbed = (url: string) => {
+    try {
+      const u = new URL(url);
+      const v = u.searchParams.get("v") || (u.hostname === "youtu.be" ? u.pathname.slice(1) : null);
+      return v ? `https://www.youtube.com/embed/${v}?autoplay=1&rel=0` : url;
+    } catch { return url; }
+  };
+
+  return (
+    <>
+      <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 400, background: "rgba(0,0,0,0.92)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", animation: "fadeIn 0.15s ease" }} />
+      <div style={{ position: "fixed", inset: 0, zIndex: 401, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, pointerEvents: "none" }}>
+        <div onClick={(e) => e.stopPropagation()} style={{
+          pointerEvents: "all", width: "100%", maxWidth: 760, borderRadius: 20, overflow: "hidden",
+          background: "linear-gradient(160deg, #1a0a2e, #0f081e)", border: "1px solid rgba(255,255,255,0.12)",
+          boxShadow: "0 40px 100px rgba(0,0,0,0.9)", animation: "slideUp 0.2s ease",
+          fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ width: 32, height: 32, borderRadius: 8, background: "rgba(239,68,68,0.2)", border: "1px solid rgba(239,68,68,0.4)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>▶</div>
+              <div>
+                <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#fff", fontFamily: "inherit" }}>{song.title}</p>
+                <p style={{ margin: "1px 0 0", fontSize: 11, color: "rgba(255,255,255,0.35)", fontFamily: "inherit" }}>YouTube · Now Playing</p>
+              </div>
+            </div>
+            <button onClick={onClose} style={{ width: 30, height: 30, borderRadius: "50%", border: "none", background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.7)", fontSize: 16, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
+          </div>
+          <div style={{ position: "relative", paddingBottom: "56.25%", background: "#000" }}>
+            <iframe src={getEmbed(song.youtube_url)} title={song.title}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", border: "none" }} />
+          </div>
+          <div style={{ padding: "10px 20px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <p style={{ margin: 0, fontSize: 11, color: "rgba(255,255,255,0.25)", fontFamily: "inherit" }}>ESC ຫຼື backdrop ເພື່ອປິດ</p>
+            <a href={song.youtube_url} target="_blank" rel="noopener noreferrer"
+              style={{ fontSize: 12, fontWeight: 600, color: "#f87171", textDecoration: "none", fontFamily: "inherit" }}>▶ Open in YouTube</a>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/* ── Main Modal ── */
+export default function CharacterModal({ character, onClose }: { character: Character | null; onClose: () => void }) {
+  const [activeSong, setActiveSong] = useState<Song | null>(null);
+
   useEffect(() => {
-    if (character) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
+    const h = (e: KeyboardEvent) => { if (e.key === "Escape" && !activeSong) onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [onClose, activeSong]);
+
+  useEffect(() => {
+    document.body.style.overflow = character ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
   }, [character]);
 
   if (!character) return null;
 
-  const affiliationColor: Record<string, string> = {
-    "Crystal Gems": "#e879a0",
-    "Homeworld":    "#facc15",
-    "Independent":  "#38bdf8",
-    "Other":        "#a78bfa",
-  };
-  const affColor = affiliationColor[character.affiliation] ?? "#a78bfa";
+  const affColor: Record<string, string> = { "Crystal Gems": "#e879a0", "Homeworld": "#facc15", "Independent": "#38bdf8", "Other": "#a78bfa" };
+  const ac = affColor[character.affiliation] ?? "#a78bfa";
+  const songs: Song[] = Array.isArray(character.songs_must_listen) ? character.songs_must_listen : [];
 
   return (
     <>
-      {/* ── Backdrop ── */}
-      <div
-        onClick={onClose}
-        style={{
-          position: "fixed", inset: 0, zIndex: 200,
-          background: "rgba(0,0,0,0.88)",
-          backdropFilter: "blur(10px)",
-          WebkitBackdropFilter: "blur(10px)",
-          animation: "fadeIn 0.2s ease",
-        }}
-      />
-
-      {/* ── Modal wrapper ── */}
-      <div
-        style={{
-          position: "fixed", inset: 0, zIndex: 201,
-          display: "flex", alignItems: "center", justifyContent: "center",
-          padding: "20px",
-          pointerEvents: "none",
-        }}
-      >
-        <div
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            pointerEvents: "all",
-            display: "flex",
-            width: "100%",
-            maxWidth: 920,
-            maxHeight: "90vh",
-            borderRadius: 20,
-            overflow: "hidden",
-            boxShadow: "0 40px 100px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.1)",
-            animation: "slideUp 0.25s ease",
-            fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-          }}
-        >
-
-          {/* ══ LEFT: Image panel (40%) ════════════════════ */}
-          <div style={{
-            flex: "0 0 40%",
-            position: "relative",
-            background: "#060310",
-            display: "flex",
-            flexDirection: "column",
-            minHeight: 480,
-            overflow: "hidden",
-          }}>
-            {/* Close button */}
-            <button
-              onClick={onClose}
-              style={{
-                position: "absolute", top: 14, left: 14, zIndex: 10,
-                width: 32, height: 32, borderRadius: "50%",
-                border: "none", background: "rgba(0,0,0,0.65)",
-                color: "rgba(255,255,255,0.85)", fontSize: 16,
-                cursor: "pointer", display: "flex",
-                alignItems: "center", justifyContent: "center",
-                lineHeight: 1, transition: "background 0.15s",
-                fontFamily: "inherit",
-              }}
-              onMouseEnter={e => (e.currentTarget.style.background = "rgba(0,0,0,0.95)")}
-              onMouseLeave={e => (e.currentTarget.style.background = "rgba(0,0,0,0.65)")}
-            >
-              ✕
-            </button>
-
-            {character.image_url ? (
-              <img
-                src={character.image_url}
-                alt={character.name}
-                style={{
-                  width: "100%", height: "100%",
-                  objectFit: "cover",
-                  objectPosition: "top center",
-                  display: "block",
-                  flex: 1,
-                }}
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = "none";
-                }}
-              />
-            ) : (
-              /* Placeholder */
-              <div style={{
-                flex: 1, display: "flex",
-                flexDirection: "column",
-                alignItems: "center", justifyContent: "center",
-                gap: 16,
-                background: `radial-gradient(circle at center, ${character.gem_color}1a 0%, #060310 70%)`,
-              }}>
-                <div style={{
-                  width: 110, height: 110, borderRadius: 22,
-                  background: character.gem_color + "22",
-                  border: `2px solid ${character.gem_color}44`,
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  fontSize: 58,
-                  boxShadow: `0 0 50px ${character.gem_color}30`,
-                }}>
-                  {character.gem_emoji || "💎"}
-                </div>
-                <p style={{
-                  fontSize: 12, color: "rgba(255,255,255,0.2)",
-                  margin: 0, fontFamily: "inherit",
-                }}>
-                  No image available
-                </p>
-              </div>
-            )}
-
-            {/* Bottom gradient overlay */}
-            <div style={{
-              position: "absolute", bottom: 0, left: 0, right: 0,
-              padding: "48px 18px 18px",
-              background: "linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 100%)",
-              pointerEvents: "none",
-            }}>
-              <p style={{
-                margin: 0, fontWeight: 700, fontSize: 15,
-                color: "#fff", fontFamily: "inherit",
-              }}>
-                {character.name}
-              </p>
-              <p style={{
-                margin: "2px 0 0", fontSize: 12,
-                color: character.gem_color, fontFamily: "inherit",
-              }}>
-                {character.gem_type}
-              </p>
-            </div>
+      <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,0.88)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", animation: "fadeIn 0.2s ease" }} />
+      <div style={{ position: "fixed", inset: 0, zIndex: 201, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, pointerEvents: "none" }}>
+        <div onClick={(e) => e.stopPropagation()} style={{
+          pointerEvents: "all", display: "flex", width: "100%", maxWidth: 940, maxHeight: "90vh",
+          borderRadius: 20, overflow: "hidden",
+          boxShadow: "0 40px 100px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.1)",
+          animation: "slideUp 0.25s ease", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+        }}>
+          {/* LEFT */}
+          <div style={{ flex: "0 0 40%", position: "relative", minHeight: 520, overflow: "hidden" }}>
+            <button onClick={onClose} style={{ position: "absolute", top: 14, left: 14, zIndex: 10, width: 32, height: 32, borderRadius: "50%", border: "none", background: "rgba(0,0,0,0.65)", color: "rgba(255,255,255,0.85)", fontSize: 16, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
+            <ModalHero url={character.image_url} emoji={character.gem_emoji || "💎"} color={character.gem_color} name={character.name} gemType={character.gem_type} />
           </div>
 
-          {/* ══ RIGHT: Info panel (60%) ════════════════════ */}
-          <div style={{
-            flex: "0 0 60%",
-            background: "linear-gradient(160deg, #1a0a2e 0%, #0f081e 100%)",
-            borderLeft: "1px solid rgba(255,255,255,0.07)",
-            display: "flex",
-            flexDirection: "column",
-            overflowY: "auto",
-            padding: "32px 32px 32px",
-          }}>
-            {/* Top row: gem icon + affiliation */}
-            <div style={{
-              display: "flex", alignItems: "center",
-              justifyContent: "space-between", marginBottom: 20,
-            }}>
-              <div style={{
-                width: 52, height: 52, borderRadius: 13,
-                background: character.gem_color + "28",
-                border: `1px solid ${character.gem_color}44`,
-                display: "flex", alignItems: "center", justifyContent: "center",
-                fontSize: 26,
-              }}>
-                {character.gem_emoji || "💎"}
-              </div>
-
-              <span style={{
-                fontSize: 11, fontWeight: 700,
-                padding: "5px 14px", borderRadius: 99,
-                background: affColor + "1e",
-                color: affColor,
-                border: `1px solid ${affColor}3a`,
-                letterSpacing: "0.05em",
-              }}>
-                {character.affiliation}
-              </span>
+          {/* RIGHT */}
+          <div style={{ flex: "0 0 60%", background: "linear-gradient(160deg, #1a0a2e, #0f081e)", borderLeft: "1px solid rgba(255,255,255,0.07)", overflowY: "auto", padding: "28px 28px" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
+              <ThumbIcon url={character.image_url} emoji={character.gem_emoji || "💎"} color={character.gem_color} />
+              <span style={{ fontSize: 11, fontWeight: 700, padding: "5px 14px", borderRadius: 99, background: ac + "1e", color: ac, border: `1px solid ${ac}3a`, letterSpacing: "0.05em" }}>{character.affiliation}</span>
             </div>
+            <h2 style={{ fontWeight: 900, fontSize: "clamp(20px,2.5vw,26px)", color: "#fff", margin: "0 0 4px", lineHeight: 1.2, fontFamily: "inherit" }}>{character.name}</h2>
+            <p style={{ fontSize: 13, color: character.gem_color, fontWeight: 600, margin: "0 0 16px", fontFamily: "inherit" }}>{character.gem_type}</p>
+            <div style={{ height: 1, background: "linear-gradient(90deg,rgba(255,255,255,0.1),transparent)", marginBottom: 16 }} />
+            <p style={{ fontSize: 13, color: "rgba(255,255,255,0.58)", lineHeight: 1.75, margin: "0 0 20px", fontFamily: "inherit" }}>{character.description}</p>
 
-            {/* Name */}
-            <h2 style={{
-              fontWeight: 900,
-              fontSize: "clamp(20px, 2.5vw, 28px)",
-              color: "#fff", margin: "0 0 4px", lineHeight: 1.2,
-              fontFamily: "inherit",
-            }}>
-              {character.name}
-            </h2>
-
-            {/* Gem type */}
-            <p style={{
-              fontSize: 13, color: character.gem_color,
-              fontWeight: 600, margin: "0 0 20px",
-              letterSpacing: "0.03em", fontFamily: "inherit",
-            }}>
-              {character.gem_type}
-            </p>
-
-            {/* Divider */}
-            <div style={{
-              height: 1,
-              background: "linear-gradient(90deg, rgba(255,255,255,0.1), transparent)",
-              marginBottom: 20,
-            }} />
-
-            {/* Description */}
-            <p style={{
-              fontSize: 14, color: "rgba(255,255,255,0.58)",
-              lineHeight: 1.78, margin: "0 0 24px",
-              fontFamily: "inherit",
-            }}>
-              {character.description || "No description available."}
-            </p>
-
-            {/* Weapon */}
-            <div style={{ marginBottom: 22 }}>
-              <p style={{
-                fontSize: 10, fontWeight: 700,
-                letterSpacing: "0.12em", textTransform: "uppercase",
-                color: "rgba(255,255,255,0.28)", margin: "0 0 8px",
-                fontFamily: "inherit",
-              }}>
-                Weapon
-              </p>
-              <div style={{
-                display: "inline-flex", alignItems: "center", gap: 8,
-                padding: "8px 16px", borderRadius: 10,
-                background: "rgba(255,255,255,0.06)",
-                border: "1px solid rgba(255,255,255,0.1)",
-              }}>
-                <span style={{ fontSize: 15 }}>⚔️</span>
-                <span style={{
-                  fontSize: 14, color: "#fff",
-                  fontWeight: 600, fontFamily: "inherit",
-                }}>
-                  {character.weapon}
-                </span>
+            <div style={{ marginBottom: 18 }}>
+              <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "rgba(255,255,255,0.28)", margin: "0 0 8px", fontFamily: "inherit" }}>Weapon</p>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "7px 14px", borderRadius: 10, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}>
+                <span>⚔️</span>
+                <span style={{ fontSize: 13, color: "#fff", fontWeight: 600, fontFamily: "inherit" }}>{character.weapon}</span>
               </div>
             </div>
 
-            {/* Abilities */}
-            {character.abilities && character.abilities.length > 0 && (
-              <div style={{ marginBottom: 24 }}>
-                <p style={{
-                  fontSize: 10, fontWeight: 700,
-                  letterSpacing: "0.12em", textTransform: "uppercase",
-                  color: "rgba(255,255,255,0.28)", margin: "0 0 10px",
-                  fontFamily: "inherit",
-                }}>
-                  Abilities
-                </p>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
-                  {character.abilities.map((ability, i) => (
-                    <span key={i} style={{
-                      fontSize: 12, fontWeight: 600,
-                      padding: "6px 14px", borderRadius: 99,
-                      background: character.gem_color + "18",
-                      color: character.gem_color,
-                      border: `1px solid ${character.gem_color}33`,
-                      fontFamily: "inherit",
-                    }}>
-                      {ability}
-                    </span>
+            {character.abilities?.length > 0 && (
+              <div style={{ marginBottom: 20 }}>
+                <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "rgba(255,255,255,0.28)", margin: "0 0 8px", fontFamily: "inherit" }}>Abilities</p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {character.abilities.map((a, i) => (
+                    <span key={i} style={{ fontSize: 12, fontWeight: 600, padding: "5px 12px", borderRadius: 99, background: character.gem_color + "18", color: character.gem_color, border: `1px solid ${character.gem_color}33`, fontFamily: "inherit" }}>{a}</span>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Divider */}
-            <div style={{
-              height: 1,
-              background: "linear-gradient(90deg, rgba(255,255,255,0.08), transparent)",
-              margin: "4px 0 20px",
-            }} />
-
-            {/* Gem color */}
-            <div>
-              <p style={{
-                fontSize: 10, fontWeight: 700,
-                letterSpacing: "0.12em", textTransform: "uppercase",
-                color: "rgba(255,255,255,0.28)", margin: "0 0 8px",
-                fontFamily: "inherit",
-              }}>
-                Gem Color
-              </p>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <div style={{
-                  width: 22, height: 22, borderRadius: "50%",
-                  background: character.gem_color,
-                  boxShadow: `0 0 10px ${character.gem_color}88`,
-                  flexShrink: 0,
-                }} />
-                <span style={{
-                  fontSize: 12, color: "rgba(255,255,255,0.38)",
-                  fontFamily: "monospace",
-                }}>
-                  {character.gem_color}
-                </span>
+            {songs.length > 0 && (
+              <div>
+                <div style={{ height: 1, background: "linear-gradient(90deg,rgba(255,255,255,0.08),transparent)", margin: "0 0 16px" }} />
+                <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "rgba(255,255,255,0.28)", margin: "0 0 10px", fontFamily: "inherit" }}>🎵 Songs You Must Listen</p>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {songs.map((song, i) => (
+                    <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)", gap: 12 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
+                        <div style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0, background: "rgba(239,68,68,0.2)", border: "1px solid rgba(239,68,68,0.35)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>🎵</div>
+                        <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "#fff", fontFamily: "inherit", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{song.title}</p>
+                      </div>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setActiveSong(song); }}
+                        style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 6, padding: "6px 14px", borderRadius: 99, border: "none", background: "linear-gradient(135deg,#ef4444,#dc2626)", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}
+                      >▶ Listen Now</button>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-
+            )}
           </div>
         </div>
       </div>
 
-      <style>{`
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to   { opacity: 1; }
-        }
-        @keyframes slideUp {
-          from { opacity: 0; transform: translateY(28px) scale(0.96); }
-          to   { opacity: 1; transform: translateY(0)    scale(1);    }
-        }
-      `}</style>
+      <YouTubePopup song={activeSong} onClose={() => setActiveSong(null)} />
+      <style>{`@keyframes fadeIn{from{opacity:0}to{opacity:1}}@keyframes slideUp{from{opacity:0;transform:translateY(28px) scale(0.96)}to{opacity:1;transform:none}}`}</style>
     </>
   );
 }
