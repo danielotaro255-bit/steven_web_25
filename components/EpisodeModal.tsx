@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Episode } from "@/types/character";
+import CommentSection from "@/components/CommentSection";
 
 const TAG_ICONS: Record<string, string> = {
   "Arc Starter":"🚀","Lore":"📖","Key Episode":"🔑","Finale":"🏆","Character":"💫",
@@ -35,6 +36,8 @@ export default function EpisodeModal({ episode, onClose }: { episode: Episode | 
     document.body.style.overflow = episode ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
   }, [episode]);
+  const [activeTab, setActiveTab] = useState<"info"|"comments">("info");
+  useEffect(() => { setActiveTab("info"); }, [episode?.id]);
 
   if (!episode) return null;
   const icon = TAG_ICONS[episode.tag] ?? "📺";
@@ -64,7 +67,24 @@ export default function EpisodeModal({ episode, onClose }: { episode: Episode | 
           </div>
 
           {/* RIGHT */}
-          <div style={{ flex: "0 0 60%", background: "linear-gradient(160deg, #1a0a2e, #0f081e)", padding: "36px 32px", display: "flex", flexDirection: "column", overflowY: "auto" }}>
+          <div style={{ flex: "0 0 60%", background: "linear-gradient(160deg, #1a0a2e, #0f081e)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+
+            {/* Tab switcher */}
+            <div style={{ display:"flex", gap:4, padding:"14px 24px 0", flexShrink:0 }}>
+              {([["info","🎬 Info"],["comments","💬 Comments"]] as const).map(([t,lbl])=>(
+                <button key={t} onClick={()=>setActiveTab(t)} style={{
+                  padding:"7px 18px", borderRadius:99, border:"none",
+                  background: activeTab===t ? "linear-gradient(135deg,#e879a0,#7c3aed)" : "rgba(255,255,255,0.06)",
+                  color: activeTab===t ? "#fff" : "rgba(255,255,255,0.4)",
+                  fontWeight: activeTab===t ? 700 : 500, fontSize:12,
+                  cursor:"pointer", fontFamily:"inherit", transition:"all 0.2s",
+                }}>{lbl}</button>
+              ))}
+            </div>
+
+            {/* Info tab */}
+            {activeTab === "info" && (
+            <div style={{ flex:1, padding: "20px 32px", display: "flex", flexDirection: "column", overflowY: "auto" }}>
             <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "#e879a0", margin: "0 0 12px", fontFamily: "inherit" }}>✦ Must-Watch Episode</p>
 
             <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
@@ -109,6 +129,21 @@ export default function EpisodeModal({ episode, onClose }: { episode: Episode | 
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+          {/* Comments tab */}
+          {activeTab === "comments" && (
+            <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden" }}>
+              <CommentSection
+                table="episode_comments"
+                foreignKey="episode_id"
+                recordId={episode.id}
+                accentColor={episode.tag_color}
+              />
+            </div>
+          )}
+
           </div>
         </div>
       </div>
